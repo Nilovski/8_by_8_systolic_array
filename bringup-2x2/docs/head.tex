@@ -1,0 +1,25 @@
+\usepackage{amssymb}
+\usepackage{fvextra}
+\usepackage{xcolor}
+\definecolor{codebg}{HTML}{F5F5F3}
+\definecolor{rulegrey}{HTML}{CCCCCC}
+\usepackage{mdframed}
+\surroundwithmdframed[
+  hidealllines=true,
+  backgroundcolor=codebg,
+  innerleftmargin=8pt,
+  innerrightmargin=8pt,
+  innertopmargin=6pt,
+  innerbottommargin=6pt,
+  skipabove=6pt,
+  skipbelow=6pt
+]{Highlighting}
+\usepackage{titlesec}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.6em}{}[\vspace{2pt}\hrule]
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\setlength{\emergencystretch}{3em}
+
+% checkmark: amssymb's \checkmark is math-mode and XeLaTeX maps it back to
+% U+2713, which DejaVu Serif lacks. Render it from DejaVu Sans instead.
+\newfontfamily\symbolfont{DejaVu Sans}
+\newcommand{\ok}{{\symbolfont \symbol{"2713}}}
