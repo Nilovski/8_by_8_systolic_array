@@ -1,4 +1,5 @@
-# 2x2 integer systolic array — bring-up rig
+# 2x2 integer systolic array deneme
+
 
 A small output-stationary systolic array with integer MACs, to isolate systolic
 scheduling from BF16 arithmetic. Slots before "Add 2x2 systolic array" in the
