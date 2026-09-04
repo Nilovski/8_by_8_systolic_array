@@ -1,0 +1,58 @@
+name: Shuttle countdown
+
+on:
+  schedule:
+    - cron: '0 6 * * *'      # daily, 06:00 UTC
+  workflow_dispatch:          # and on demand
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute days remaining
+        id: calc
+        run: |
+          # Edit these two lines when the target shuttle changes.
+          SHUTTLE="TTSKY26c"
+          DEADLINE="2026-09-07"
+
+          NOW=$(date -u +%s)
+          END=$(date -u -d "$DEADLINE" +%s)
+          DAYS=$(( (END - NOW) / 86400 ))
+
+          if [ "$DAYS" -lt 0 ]; then
+            LINE="**$SHUTTLE** closed on $DEADLINE."
+          else
+            LINE="**$SHUTTLE** closes $DEADLINE — **$DAYS days left**."
+          fi
+          echo "line=$LINE" >> "$GITHUB_OUTPUT"
+
+      - name: Rewrite the countdown block
+        run: |
+          python3 - << 'PY'
+          import os, re
+          line = os.environ["LINE"]
+          p = "README.md"
+          s = open(p).read()
+          block = f"<!--countdown-->\n{line}\n<!--/countdown-->"
+          if "<!--countdown-->" in s:
+              s = re.sub(r"<!--countdown-->.*?<!--/countdown-->", block, s, flags=re.S)
+          else:
+              s = block + "\n\n" + s
+          open(p, "w").write(s)
+          PY
+        env:
+          LINE: ${{ steps.calc.outputs.line }}
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git diff --staged --quiet || git commit -m "Update shuttle countdown"
+          git push
