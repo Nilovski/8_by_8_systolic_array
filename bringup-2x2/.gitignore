@@ -1,0 +1,17 @@
+# Verilator build output
+obj_dir/
+*.vcd
+*.fst
+*.o
+*.d
+*.a
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Generated PDFs (rebuild with docs/build.sh)
+docs/*.pdf
+docs/_tmp.md
