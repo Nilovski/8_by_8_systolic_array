@@ -11,6 +11,7 @@ host protocol. The host tiles matrix products of any size onto the array.
 - Tiles: 6x2
 - Chip ID: `0xA8`
 - Protocol, pinout and test procedure: [docs/info.md](docs/info.md)
+- Every test case with its inputs, outputs and the calculation logic behind the expected values: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
 
 ## Architecture
 
@@ -39,10 +40,12 @@ host bytes <- tx_byte_interface <- command_decoder <- result_mux
 ```
 src/        RTL (interface/, prep/, compute/, control/, output/)
 test/       cocotb full-chip tests (test.py), host protocol + tiling (gemm_protocol.py),
-            BF16 reference model (bf16_model.py)
+            BF16 reference model (bf16_model.py) and its float64 cross-check (test_model_xcheck.py)
 test/mac/   standalone test of bf16_mac_seq against the model
+test/prep/  standalone self-checking test of data_prep_unit
+test/report/ traced runs of the suites -> docs/TEST_REPORT.md, docs/test_vectors/
 host/       demo-board runner (MicroPython + microcotb)
-docs/       datasheet (info.md)
+docs/       datasheet (info.md), test report
 ```
 
 ## Running the tests
@@ -51,6 +54,8 @@ docs/       datasheet (info.md)
 pip install -r test/requirements.txt
 cd test && make -B           # full chip
 cd mac && make -B            # BF16 MAC unit, ~28k vectors incl. NaN/inf/subnormals
+make -C test/prep            # data_prep_unit at several N,K, with and without stalls
+cd test && python -m pytest -q test_model_xcheck.py   # bf16_model vs float64
 ```
 
 The full-chip suite covers ID and pins, identity, A x I = A, I x B = B, all
@@ -58,6 +63,13 @@ ones, random products, accumulate, rerun without reload, element reads,
 NaN/inf/overflow/subnormal handling, cancellation, STATUS bits, LOAD/GEMM
 while busy, `ena` low, a slow host on READ_C, and host-tiled 8x8 and
 5x9 @ 9x6 products. Gate-level simulation runs in CI after hardening.
+
+To regenerate the full test report (every input matrix, expected value and
+chip output, plus all MAC vectors as CSV):
+
+```sh
+test/report/run_report.sh    # writes docs/TEST_REPORT.md and docs/test_vectors/
+```
 
 ## Running on the demo board
 

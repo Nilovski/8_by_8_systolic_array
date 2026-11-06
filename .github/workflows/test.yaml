@@ -31,6 +31,14 @@ jobs:
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
 
+      - name: Check the BF16 reference model against float64
+        run: |
+          cd test
+          python -m pytest -q test_model_xcheck.py
+
+      - name: Data prep unit bench
+        run: make -C test/prep
+
       - name: Test Summary
         uses: test-summary/action@v2.4
         with:
