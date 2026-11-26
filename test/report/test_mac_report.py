@@ -6,6 +6,7 @@
 # report/out/mac_vectors.csv with the model's expected value, the DUT result
 # and the go-to-done latency. Run through test/report/run_report.sh.
 
+import collections
 import csv
 import functools
 import os
@@ -20,6 +21,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 os.makedirs(OUT, exist_ok=True)
 
 _rows = []
+_idx = collections.Counter()   # next row index per suite
 _suite = [None]
 
 
@@ -37,9 +39,10 @@ async def _run(dut, acc, a, b):
             T.worst[0] = max(T.worst[0], n)
             got = int(dut.result.value)
             exp = m.mac(acc, a, b)
-            _rows.append([_suite[0], len([r for r in _rows if r[0] == _suite[0]]),
+            _rows.append([_suite[0], _idx[_suite[0]],
                           f"{acc:04x}", f"{a:04x}", f"{b:04x}", f"{exp:04x}",
                           f"{got:04x}", n, got == exp])
+            _idx[_suite[0]] += 1
             return got
     raise AssertionError("MAC never finished")
 

@@ -53,10 +53,10 @@ docs/       datasheet (info.md), test report
 
 ```sh
 pip install -r test/requirements.txt
-cd test && make -B           # full chip
-cd mac && make -B            # BF16 MAC unit, ~28k vectors incl. NaN/inf/subnormals
+make -C test -B              # full chip
+make -C test/mac -B          # BF16 MAC unit, 22,800 vectors incl. NaN/inf/subnormals
 make -C test/prep            # data_prep_unit at several N,K, with and without stalls
-cd test && python -m pytest -q test_model_xcheck.py   # bf16_model vs float64
+(cd test && python -m pytest -q test_model_xcheck.py)   # bf16_model vs float64
 ```
 
 The full-chip suite covers ID and pins, identity, A x I = A, I x B = B, all

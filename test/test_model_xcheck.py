@@ -60,6 +60,11 @@ def ref_add(a, b):
     zs = np.where((va == 0) & (vb == 0), sa & sb, 0)   # exact cancel -> +0
     return enc(r, zs)
 
+def mismatches(f_model, f_ref, a, b):
+    ref = f_ref(a, b)
+    return sum(f_model(int(x), int(y)) != int(r) for x, y, r in zip(a, b, ref))
+
+
 def compare(f_model, f_ref, a, b):
     ref = f_ref(a, b)
     bad = [(int(x), int(y), f_model(int(x), int(y)), int(r))
@@ -121,3 +126,15 @@ def test_add_all_mantissas(ea, eb, sgn):
 def test_specials_grid(op):
     a, b = (g.ravel() for g in np.meshgrid(SPECIALS, SPECIALS))
     compare(*OPS[op], a, b)
+
+
+@pytest.mark.parametrize("op", ["mul", "add"])
+def test_catches_round_half_up(op, monkeypatch):
+    """The check must fail a model that rounds ties up instead of to even."""
+    rne = M._round
+    def half_up(mant, g, sticky, e):
+        return rne(mant, g, 1, e)        # sticky forced on: every tie rounds up
+    a, b = sweep(127, 127, 0)
+    f_model, f_ref = OPS[op]
+    monkeypatch.setattr(M, "_round", half_up)
+    assert mismatches(f_model, f_ref, a, b) > 0

@@ -29,7 +29,7 @@ N = K = 4
 # formatting
 # ---------------------------------------------------------------------------
 def fv(h):
-    """BF16 bits -> short decimal string (exact for every value shown)."""
+    """BF16 bits -> shortest decimal that rounds back to the same bit pattern."""
     if M.is_nan(h):
         return "NaN"
     if M.is_inf(h):
@@ -37,9 +37,11 @@ def fv(h):
     x = M.to_float(h)
     if x == 0:
         return "-0" if h & 0x8000 else "0"
-    if abs(x) >= 1e5 or abs(x) < 1e-3:
-        return f"{x:.3g}"
-    return f"{x:.6g}"
+    for d in range(1, 10):
+        s = f"{x:.{d}g}"
+        if M.from_float(float(s)) == h:
+            return s
+    return repr(x)
 
 
 def grid(name, vals, rows, cols, hexes=False):
@@ -305,7 +307,7 @@ Every expected value in this report comes from `test/bf16_model.py`, an integer-
 
 ### Checking the model itself
 
-Since every test is judged against the model, `test/test_model_xcheck.py` tests the model separately. It decodes each BF16 input to float64 (subnormals read as zero), forms the exact result in float64 and rounds it back to BF16 with round-to-nearest-even, overflow to ±inf and flush to signed zero below the normal range. float64 is exact for a BF16 × BF16 product, which has a 16-bit significand. For a BF16 + BF16 sum it is exact when the exponents differ by 45 or less; beyond that the smaller operand is under half an ulp of the larger, so both roundings return the larger operand. The vectors are 1M random bit patterns per operation, 1M sums with exponents within 12 of each other, every mantissa pair at the unity, underflow, overflow and alignment edges, and a 20 × 20 grid of special values. `mul` and `add` match the reference on all 3.7M vectors. A copy of the model with round-half-up instead of ties-to-even fails 72,824 of them, which shows the check can catch a rounding error.
+Since every test is judged against the model, `test/test_model_xcheck.py` tests the model separately. It decodes each BF16 input to float64 (subnormals read as zero), forms the exact result in float64 and rounds it back to BF16 with round-to-nearest-even, overflow to ±inf and flush to signed zero below the normal range. float64 is exact for a BF16 × BF16 product, which has a 16-bit significand. For a BF16 + BF16 sum it is exact when the exponents differ by 45 or less; beyond that the smaller operand is under half an ulp of the larger, so both roundings return the larger operand. The vectors are 1M random bit patterns per operation, 1M sums with exponents within 12 of each other, every mantissa pair at the unity, underflow, overflow and alignment edges, and a 20 × 20 grid of special values. `mul` and `add` match the reference on all 3.7M vectors. `test_catches_round_half_up` swaps the model's rounding for round-half-up and checks that the reference then disagrees, which shows the check can catch a rounding error.
 
 ### BF16 encoding
 
@@ -318,7 +320,7 @@ A BF16 value is 16 bits: sign (bit 15), exponent (bits 14–7, bias 127) and man
 | 255 | 0 | ±inf |
 | 255 | ≠ 0 | NaN; every NaN result is the single quiet NaN `7fc0` |
 
-Host-side conversion (`from_float`) rounds a float32 to BF16 with round-to-nearest-even, flushing subnormals to zero. The decimals shown in this report are the exact values of the bit patterns (`to_float`).
+Host-side conversion (`from_float`) rounds a float32 to BF16 with round-to-nearest-even, flushing subnormals to zero. Each decimal in this report is the shortest one that converts back to the same bit pattern; the hex is the exact value.
 
 ### Multiply, `mul(a, b)`
 
@@ -418,7 +420,7 @@ Gate-level and implementation results are not produced by this script; they come
 
 Timing is closed against `CLOCK_PERIOD` = 20 ns (50 MHz) in `src/config.json`. The design runs at 10 MHz (`clock_hz` in `info.yaml`). The worst slow-corner path is 20.695 ns, an Fmax of about 48 MHz, so the negative slack leaves about 4.8× margin at the operating clock.
 
-Matrices are row-major. Values are BF16, shown as exact decimals and as the 16-bit hex pattern the chip returned.
+Matrices are row-major. Values are BF16, shown as short decimals and as the exact 16-bit hex pattern the chip returned.
 
 ## Full-chip tests
 
