@@ -1,6 +1,6 @@
 # Test report: 4x4 BF16 systolic array
 
-Commit `328fb6d` (2026-11-06). Reproduce with `test/report/run_report.sh`. Icarus 12.0, cocotb 2.1.0, Python 3.13.18.
+Commit `1863561` (2026-11-26). Reproduce with `test/report/run_report.sh`. Icarus 12.0, cocotb 2.1.0, Python 3.12.3.
 
 ## Summary
 

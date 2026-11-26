@@ -31,6 +31,13 @@ jobs:
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
 
+      - name: Run MAC unit tests
+        run: |
+          cd test/mac
+          make clean
+          make
+          python -m cocotb_tools.check_results results.xml
+
       - name: Check the BF16 reference model against float64
         run: |
           cd test
@@ -39,10 +46,19 @@ jobs:
       - name: Data prep unit bench
         run: make -C test/prep
 
+      - name: Report test results
+        if: always()
+        shell: bash
+        run: |
+          python3 scripts/ci_summary.py tests test/results.xml "RTL full-chip tests"
+          [ -f test/mac/results.xml ] && python3 scripts/ci_summary.py tests test/mac/results.xml "MAC unit tests" || true
+
       - name: Test Summary
         uses: test-summary/action@v2.4
         with:
-          paths: "test/results.xml"
+          paths: |
+            test/results.xml
+            test/mac/results.xml
         if: always()
 
       - name: upload waveform and test results

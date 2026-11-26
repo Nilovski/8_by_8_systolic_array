@@ -12,6 +12,7 @@ host protocol. The host tiles matrix products of any size onto the array.
 - Chip ID: `0xA8`
 - Protocol, pinout and test procedure: [docs/info.md](docs/info.md)
 - Every test case with its inputs, outputs and the calculation logic behind the expected values: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
+- Test results, build metrics and how to reproduce them: [docs/VALIDATION.md](docs/VALIDATION.md)
 
 ## Architecture
 

@@ -17,3 +17,4 @@ test/mac/sim_build
 test/mac/results.xml
 test/mac/__pycache__/
 tt/
+__pycache__/
