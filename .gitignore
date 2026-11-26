@@ -13,3 +13,7 @@ test/results.xml
 test/gate_level_netlist.v
 test/report/out/
 test/report/__pycache__/
+test/mac/sim_build
+test/mac/results.xml
+test/mac/__pycache__/
+tt/
