@@ -43,7 +43,7 @@ async def reset(dut):
     _host_uio.clear()
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 2)
+    await ClockCycles(dut.clk, 4)   # 2-flop reset synchroniser
 
 
 def pin(dut, bit):
@@ -373,3 +373,100 @@ async def test_run_and_load_while_busy(dut):
     await send_byte(dut, gp.OP_CLEAR_GEMM)       # B intact
     await gp.wait_idle(dut)
     assert await gp.read_c(dut) == exp
+
+
+# ---------------------------------------------------------------------------
+# 4. reset clears every register
+# ---------------------------------------------------------------------------
+def pins_known(dut):
+    return dut.uo_out.value.is_resolvable and dut.uio_out.value.is_resolvable
+
+
+async def assert_reset_pins(dut, cycles):
+    """While held in reset (after the 2-cycle synchroniser) and right after
+    release: outputs known and idle."""
+    for _ in range(cycles):
+        await RisingEdge(dut.clk)
+        assert pins_known(dut), f"X/Z on pins: {dut.uo_out.value} {dut.uio_out.value}"
+        assert int(dut.uo_out.value) == 0, f"uo_out {int(dut.uo_out.value):#x}"
+        for b in (gp.TX_VALID, gp.BUSY, gp.DONE):
+            assert not pin(dut, b), f"uio[{b}] high in reset"
+
+
+async def pulse_reset(dut, hold=6):
+    dut.rst_n.value = 0
+    dut.ui_in.value = 0
+    dut.uio_in.value = 0
+    _host_uio.clear()
+    await ClockCycles(dut.clk, 3)            # synchroniser latency + 1
+    await assert_reset_pins(dut, hold)
+    dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 4)
+
+
+async def expect_cleared(dut):
+    """Everything a host can see is back to the power-on state."""
+    for _ in range(20):
+        await RisingEdge(dut.clk)
+        assert pins_known(dut)
+        assert not pin(dut, gp.TX_VALID) and not pin(dut, gp.BUSY) \
+            and not pin(dut, gp.DONE)
+    assert await gp.status(dut) == 0x00
+    assert await gp.read_c(dut) == [0] * 16, "C not cleared"
+    for i in (0, 7, 15):
+        assert await gp.read_c_element(dut, i) == 0
+    # operands cleared: a run without LOAD multiplies zeros
+    await send_byte(dut, gp.OP_CLEAR_GEMM)
+    s = await gp.wait_idle(dut)
+    assert s == ST_DONE | ST_VALID, f"STATUS {s:#x}"
+    assert await gp.read_c(dut) == [0] * 16, "A/B lanes not cleared"
+
+
+@cocotb.test()
+async def test_reset_power_on_state(dut):
+    """After the first reset every pin and every host-visible register is
+    known and zero (no X on the gate-level netlist)."""
+    await reset(dut)
+    await expect_cleared(dut)
+    assert await gp.read_id(dut) == CHIP_ID
+
+
+@cocotb.test()
+async def test_reset_mid_run_with_pending_reply(dut):
+    """Reset in the middle of a run, with a reply byte waiting on uo_out:
+    TX_VALID/BUSY drop, all state clears, and a fresh run is exact."""
+    await reset(dut)
+    random.seed(21)
+    a, b = rand_mat(), rand_mat()
+    await run(dut, a, b)                         # C, A, B all non-zero
+    await send_byte(dut, gp.OP_GEMM)
+    await wait_busy_pin(dut, 1)
+    await ClockCycles(dut.clk, 300)              # MAC engines mid-operation
+    await send_byte(dut, gp.OP_STATUS)
+    await wait_tx_valid(dut)                     # reply left pending
+    assert pin(dut, gp.BUSY)
+    await pulse_reset(dut)
+    await expect_cleared(dut)
+    # next legal command sequence: a full run gives the exact result
+    a2, b2 = rand_mat(), rand_mat()
+    await run(dut, a2, b2)
+    assert await gp.read_c(dut) == M.matmul_ref(a2, b2, N, K, N)
+
+
+@cocotb.test()
+async def test_reset_mid_load(dut):
+    """Reset half way through LOAD_A: the decoder forgets the partial load
+    and the next full LOAD/run is exact."""
+    await reset(dut)
+    random.seed(22)
+    await send_byte(dut, gp.OP_LOAD_A)
+    for v in rand_mat()[:5]:
+        await send_byte(dut, v & 0xFF)
+        await send_byte(dut, v >> 8)
+    await pulse_reset(dut)
+    await expect_cleared(dut)
+    a, b = rand_mat(), rand_mat()
+    await run(dut, a, b)
+    assert await gp.read_c(dut) == M.matmul_ref(a, b, N, K, N)
+    await expect_status(dut, must=ST_A | ST_B | ST_DONE | ST_VALID,
+                        must_not=ST_ERR)
