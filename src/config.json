@@ -17,7 +17,7 @@
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds. 100 ns == 10 MHz, the advertised clock (info.yaml clock_hz).",
-  "CLOCK_PERIOD": 100,
+  "CLOCK_PERIOD": 17.5,
 
   "//": "Host I/O timing (base.sdc): input and output delay = IO_DELAY_CONSTRAINT % of the period.",
   "//": "20% = 20 ns: host data/valid/ready arrive up to 20 ns after the clock edge, and the host",
