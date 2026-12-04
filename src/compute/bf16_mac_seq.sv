@@ -137,9 +137,16 @@ module bf16_mac_seq (
     // ---- FSM ---------------------------------------------------------------------
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            st     <= S_IDLE;
-            done   <= 1'b0;
-            result <= '0;
+            st      <= S_IDLE;
+            done    <= 1'b0;
+            result  <= '0;
+            R       <= '0;
+            S       <= '0;
+            E       <= '0;
+            cnt     <= '0;
+            prod    <= '0;
+            big_s   <= 1'b0;
+            eff_sub <= 1'b0;
         end else begin
             done <= 1'b0;
             case (st)

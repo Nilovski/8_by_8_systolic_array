@@ -14,14 +14,22 @@
 //   0x41  ID              replies CHIP_ID
 //
 // Replies go out through tx_byte_interface one byte at a time and respect
-// TX_READY back-pressure. Bytes received while a reply is still being sent
-// are discarded.
+// TX_READY back-pressure. A reply lasts until the host has accepted its
+// final byte (TX_VALID low again). Any byte received before that is
+// discarded and sets the error flag; the byte waiting on uo_out is kept.
+//
+// READ_C / READ_C_ELEMENT decide at opcode receipt: if a run is in progress
+// when the opcode arrives, the error flag is set and the reply keeps its
+// normal length but every byte is 0xFF (each element reads 0xFFFF, a BF16
+// NaN), so it can never be taken for a result. READ_C_ELEMENT still takes
+// its index byte, keeping the byte stream in sync.
 //
 // The error flag is raised by: an unknown opcode, GEMM/CLEAR_GEMM or LOAD
-// while busy, READ_C/READ_C_ELEMENT while busy, an out-of-range element
-// index (the index wraps), or a byte received during a reply. A LOAD sent
-// while busy has its data bytes consumed and discarded, so the stored
-// operands stay intact and the byte stream stays in sync.
+// while busy, READ_C/READ_C_ELEMENT while busy (at opcode receipt), an
+// out-of-range element index (the index wraps), or a byte received during
+// a reply. A LOAD sent while busy has its data bytes consumed and
+// discarded, so the stored operands stay intact and the byte stream stays
+// in sync.
 // ---------------------------------------------------------------------------
 module command_decoder #(
     parameter int         N       = 4,
@@ -100,10 +108,17 @@ module command_decoder #(
     logic [PW-1:0] tx_ptr;       // {element, byte} of the next C byte
     logic [LW-1:0] tx_left;      // bytes still to send
     logic          tx_from_c;    // reply source: C (1) or reply_reg (0)
+    logic          rd_busy;      // read opcode arrived while busy: send 0xFF
     logic [7:0]    reply_reg;
 
+    // A reply is in progress until its last byte has been accepted by the
+    // host: while bytes remain (S_TX), during the hand-over cycle
+    // (tx_byte_valid) and while the last byte waits on uo_out (!tx_ready).
+    logic reply_active;
+    assign reply_active = (state == S_TX) || tx_byte_valid || !tx_ready;
+
     logic idle_cmd;
-    assign idle_cmd = (state == S_IDLE) && rx_byte_valid;
+    assign idle_cmd = (state == S_IDLE) && rx_byte_valid && !reply_active;
 
     // ---- combinational strobes ---------------------------------------------
     assign wr_addr = ld_idx;
@@ -128,17 +143,20 @@ module command_decoder #(
         error_set = 1'b0;
         case (state)
             S_IDLE:
-                if (rx_byte_valid)
-                    case (rx_byte)
-                        OP_NOP, OP_STATUS, OP_ID: ;
-                        OP_LOAD_A, OP_LOAD_B, OP_GEMM, OP_CLEAR_GEMM,
-                        OP_READ_C:         error_set = gemm_busy;
-                        OP_READ_C_ELEMENT: ;
-                        default:           error_set = 1'b1;
-                    endcase
+                if (rx_byte_valid) begin
+                    if (reply_active)
+                        error_set = 1'b1;
+                    else
+                        case (rx_byte)
+                            OP_NOP, OP_STATUS, OP_ID: ;
+                            OP_LOAD_A, OP_LOAD_B, OP_GEMM, OP_CLEAR_GEMM,
+                            OP_READ_C, OP_READ_C_ELEMENT: error_set = gemm_busy;
+                            default:                      error_set = 1'b1;
+                        endcase
+                end
             S_READ_ADDR:
                 if (rx_byte_valid)
-                    error_set = gemm_busy || (rx_byte >= 8'(NUM_C_ELEMS));
+                    error_set = (rx_byte >= 8'(NUM_C_ELEMS));
             S_TX:
                 error_set = rx_byte_valid;
             default: ;
@@ -154,6 +172,7 @@ module command_decoder #(
             tx_ptr        <= '0;
             tx_left       <= '0;
             tx_from_c     <= 1'b0;
+            rd_busy       <= 1'b0;
             reply_reg     <= '0;
             tx_byte       <= '0;
             tx_byte_valid <= 1'b0;
@@ -162,7 +181,7 @@ module command_decoder #(
 
             case (state)
                 S_IDLE: begin
-                    if (rx_byte_valid) begin
+                    if (idle_cmd) begin
                         case (rx_byte)
                             OP_ID: begin
                                 reply_reg <= CHIP_ID;
@@ -189,10 +208,14 @@ module command_decoder #(
                             OP_READ_C: begin
                                 tx_ptr    <= '0;
                                 tx_from_c <= 1'b1;
+                                rd_busy   <= gemm_busy;
                                 tx_left   <= LW'(NUM_C_BYTES);
                                 state     <= S_TX;
                             end
-                            OP_READ_C_ELEMENT: state <= S_READ_ADDR;
+                            OP_READ_C_ELEMENT: begin
+                                rd_busy <= gemm_busy;
+                                state   <= S_READ_ADDR;
+                            end
                             default: ;
                         endcase
                     end
@@ -225,7 +248,8 @@ module command_decoder #(
                     // tx_ready drops one cycle after a byte is handed over, so
                     // also wait out the cycle in which tx_byte_valid is high.
                     if (tx_ready && !tx_byte_valid) begin
-                        tx_byte       <= tx_from_c ? rd_data : reply_reg;
+                        tx_byte       <= !tx_from_c ? reply_reg :
+                                         rd_busy    ? 8'hFF     : rd_data;
                         tx_byte_valid <= 1'b1;
                         tx_ptr        <= tx_ptr + PW'(1);
                         tx_left       <= tx_left - LW'(1);

@@ -80,7 +80,11 @@ async def send_byte(dut, value):
 
 
 async def recv_byte(dut, timeout_cycles=50):
-    """Wait for TX_VALID, capture uo_out, pulse TX_READY to accept it."""
+    """Wait for TX_VALID, capture uo_out, pulse TX_READY to accept it.
+
+    Collect every byte of a reply before sending the next command: a byte
+    sent while a reply byte is still pending is discarded with STATUS error.
+    """
     for _ in range(timeout_cycles):
         await RisingEdge(dut.clk)
         if int(dut.uio_out.value) & (1 << TX_VALID):
@@ -121,14 +125,23 @@ async def wait_idle(dut, max_polls=2000):
 
 
 async def read_c(dut):
-    """READ_C: the N*N result block as BF16 bit patterns."""
+    """READ_C: the N*N result block as BF16 bit patterns.
+
+    Call only after the run has finished (wait_idle or the DONE pin). A
+    READ_C sent while busy sets STATUS error and returns all 0xFFFF (NaN).
+    """
     await send_byte(dut, OP_READ_C)
     raw = [await recv_byte(dut) for _ in range(2 * N * N)]
     return [raw[2 * i] | (raw[2 * i + 1] << 8) for i in range(N * N)]
 
 
 async def read_c_element(dut, index):
-    """READ_C_ELEMENT: one element, index = row*N + col."""
+    """READ_C_ELEMENT: one element, index = row*N + col.
+
+    Busy is judged when the opcode arrives: if a run is in progress then,
+    the reply is 0xFFFF and STATUS error is set, even if the run ends before
+    the index byte is sent. Call only after the run has finished.
+    """
     await send_byte(dut, OP_READ_C_ELEMENT)
     await send_byte(dut, index)
     lo = await recv_byte(dut)

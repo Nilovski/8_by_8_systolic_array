@@ -36,6 +36,18 @@ module tt_um_apex_bf16_systolic (
     input  logic       rst_n
 );
 
+    // Reset: synchronise the external rst_n (from the TT mux / host) to clk
+    // and drive every block from one flop, so the reset tree has a strong,
+    // timed root instead of the input pad. Assertion and release both take
+    // effect two clock edges after rst_n changes; hold rst_n low for at
+    // least 3 cycles and send the first command 3 cycles after release.
+    logic [1:0] rst_pipe;
+    logic       rst_n_sync;
+
+    always_ff @(posedge clk) rst_pipe <= {rst_pipe[0], rst_n};
+    assign rst_n_sync = rst_pipe[1];
+
+
     localparam int N    = 4;
     localparam int K    = 4;
     localparam int W    = 16;     // BF16
@@ -51,7 +63,7 @@ module tt_um_apex_bf16_systolic (
 
     rx_byte_interface u_rx (
         .clk           (clk),
-        .rst_n         (rst_n),
+        .rst_n         (rst_n_sync),
         .host_data     (ui_in),
         .host_valid    (uio_in[0]),
         .host_ready    (rx_host_ready),
@@ -61,7 +73,7 @@ module tt_um_apex_bf16_systolic (
 
     tx_byte_interface u_tx (
         .clk           (clk),
-        .rst_n         (rst_n),
+        .rst_n         (rst_n_sync),
         .tx_byte       (tx_byte),
         .tx_byte_valid (tx_byte_valid),
         .tx_ready_o    (tx_ready),
@@ -86,7 +98,7 @@ module tt_um_apex_bf16_systolic (
         .N(N), .K(K), .CHIP_ID(8'hA8)
     ) u_decoder (
         .clk             (clk),
-        .rst_n           (rst_n),
+        .rst_n           (rst_n_sync),
         .rx_byte         (rx_byte),
         .rx_byte_valid   (rx_byte_valid & ena),
         .tx_byte         (tx_byte),
@@ -113,7 +125,7 @@ module tt_um_apex_bf16_systolic (
 
     status_register u_status (
         .clk          (clk),
-        .rst_n        (rst_n),
+        .rst_n        (rst_n_sync),
         .busy         (gemm_busy),
         .run_start    (gemm_start),
         .run_done     (gemm_done),
@@ -134,7 +146,7 @@ module tt_um_apex_bf16_systolic (
         .N(N), .K(K), .BEAT(BEAT)
     ) u_ctrl (
         .clk          (clk),
-        .rst_n        (rst_n),
+        .rst_n        (rst_n_sync),
         .start        (gemm_start),
         .accumulate   (gemm_accumulate),
         .engines_busy (engines_busy),
@@ -154,7 +166,7 @@ module tt_um_apex_bf16_systolic (
     // the decoder and fed to the array edges with skew, one step per beat.
     data_prep_unit #(.N(N), .K(K), .W(W), .AW(AW)) u_prep (
         .clk           (clk),
-        .rst_n         (rst_n),
+        .rst_n         (rst_n_sync),
         .a_wr_en       (a_wr_en),
         .b_wr_en       (b_wr_en),
         .wr_addr       (wr_addr),
@@ -171,7 +183,7 @@ module tt_um_apex_bf16_systolic (
 
     systolic_array #(.N(N), .W(W)) u_array (
         .clk           (clk),
-        .rst_n         (rst_n),
+        .rst_n         (rst_n_sync),
         .beat          (beat),
         .clear_acc     (clear_acc),
         .a_west        (a_west),

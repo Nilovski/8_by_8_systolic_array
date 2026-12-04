@@ -16,9 +16,9 @@ jobs:
       - name: Build GDS
         id: build
         timeout-minutes: 320
-        uses: TinyTapeout/tt-gds-action@ttsky26d
+        uses: TinyTapeout/tt-gds-action@ttgf26d
         with:
-          pdk: sky130A
+          pdk: gf180mcuD
 
       - name: Report build metrics
         if: always() && steps.build.outcome == 'success'
@@ -26,6 +26,27 @@ jobs:
         run: |
           python3 scripts/ci_summary.py build runs/wokwi
           python3 scripts/ci_summary.py hashes $(git ls-files 'src/*.sv' 'src/**/*.sv' src/config.json info.yaml)
+
+      - name: Report post-route STA
+        if: always() && steps.build.outcome != 'skipped'
+        shell: bash
+        run: |
+          python3 scripts/ci_summary.py sta runs/wokwi
+
+      # Signoff evidence for this exact layout: per-corner timing and
+      # slew/cap/fanout reports, final metrics, resolved config, netlist.
+      - name: Keep STA reports
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sta-reports
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            runs/wokwi/*-openroad-stapostpnr/**
+            runs/wokwi/final/metrics.json
+            runs/wokwi/final/nl/*.nl.v
+            runs/wokwi/resolved.json
 
       - name: Report GDS failure
         if: always() && steps.build.outcome != 'success'
@@ -59,7 +80,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@ttsky26d
+        uses: TinyTapeout/tt-gds-action/precheck@ttgf26d
 
   gl_test:
     needs: gds
@@ -71,7 +92,7 @@ jobs:
           submodules: recursive
 
       - name: GL test
-        uses: TinyTapeout/tt-gds-action/gl_test@ttsky26d
+        uses: TinyTapeout/tt-gds-action/gl_test@ttgf26d
 
       - name: Report gate-level results
         if: always()
@@ -87,4 +108,4 @@ jobs:
       pages: write      # to deploy to Pages
       id-token: write   # to verify the deployment originates from an appropriate source
     steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@ttsky26d
+      - uses: TinyTapeout/tt-gds-action/viewer@ttgf26d

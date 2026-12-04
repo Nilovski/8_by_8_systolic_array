@@ -43,9 +43,12 @@ module systolic_pe #(
     output logic [W-1:0] acc_out
 );
 
-    // operand registers: no reset needed, the valid bits qualify them
+    // operand registers: cleared by reset like every other register
     always_ff @(posedge clk) begin
-        if (beat) begin
+        if (!rst_n) begin
+            a_out <= '0;
+            b_out <= '0;
+        end else if (beat) begin
             a_out <= a_in;
             b_out <= b_in;
         end
