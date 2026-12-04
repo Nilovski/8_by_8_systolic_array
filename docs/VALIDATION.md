@@ -55,6 +55,11 @@ PDK sky130A.
 
 ### Implementation metrics and limits
 
+> **Superseded for timing and electrical signoff.** The numbers below are from
+> the 20 ns (50 MHz) build. The design is now constrained at the advertised
+> 10 MHz, and post-route STA, slew/cap/fanout per corner and the accepted
+> violations are recorded in [SIGNOFF.md](SIGNOFF.md).
+
 Values below are taken from the final `metrics.json` of that GDS run.
 
 | Metric | Recorded value |
