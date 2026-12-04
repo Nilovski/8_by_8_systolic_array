@@ -16,9 +16,9 @@ jobs:
       - name: Build GDS
         id: build
         timeout-minutes: 320
-        uses: TinyTapeout/tt-gds-action@ttsky26d
+        uses: TinyTapeout/tt-gds-action@ttgf26d
         with:
-          pdk: sky130A
+          pdk: gf180mcuD
 
       - name: Report build metrics
         if: always() && steps.build.outcome == 'success'
@@ -32,7 +32,6 @@ jobs:
         shell: bash
         run: |
           python3 scripts/ci_summary.py sta runs/wokwi
-          python3 scripts/ci_summary.py trace runs/wokwi
 
       # Signoff evidence for this exact layout: per-corner timing and
       # slew/cap/fanout reports, final metrics, resolved config, netlist.
@@ -81,7 +80,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@ttsky26d
+        uses: TinyTapeout/tt-gds-action/precheck@ttgf26d
 
   gl_test:
     needs: gds
@@ -93,7 +92,7 @@ jobs:
           submodules: recursive
 
       - name: GL test
-        uses: TinyTapeout/tt-gds-action/gl_test@ttsky26d
+        uses: TinyTapeout/tt-gds-action/gl_test@ttgf26d
 
       - name: Report gate-level results
         if: always()
@@ -109,4 +108,4 @@ jobs:
       pages: write      # to deploy to Pages
       id-token: write   # to verify the deployment originates from an appropriate source
     steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@ttsky26d
+      - uses: TinyTapeout/tt-gds-action/viewer@ttgf26d
