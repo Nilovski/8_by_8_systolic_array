@@ -80,7 +80,11 @@ def build(run_dir):
     if cfg:
         c = json.load(open(cfg[-1]))
         keep = ["CLOCK_PERIOD", "PL_TARGET_DENSITY_PCT", "DIE_AREA", "FP_SIZING",
-                "STA_CORNERS", "DEFAULT_CORNER", "PDK", "STD_CELL_LIBRARY"]
+                "STA_CORNERS", "DEFAULT_CORNER", "PDK", "STD_CELL_LIBRARY",
+                "IO_DELAY_CONSTRAINT", "PNR_CORNERS", "RUN_POST_GRT_DESIGN_REPAIR",
+                "MAX_TRANSITION_CONSTRAINT", "MAX_FANOUT_CONSTRAINT",
+                "DESIGN_REPAIR_MAX_SLEW_PCT", "GRT_DESIGN_REPAIR_MAX_SLEW_PCT",
+                "CTS_SINK_CLUSTERING_SIZE", "CTS_CLK_MAX_FANOUT"]
         notice("build config", [f"{k} = {c.get(k)}" for k in keep if k in c])
 
 
@@ -128,6 +132,77 @@ def sta(run_dir):
     notice("sta summary", head)
 
 
+OUT_PINS = {"X", "Y", "Q", "Q_N", "HI", "LO", "COUT", "SUM"}
+
+
+def _netlist(run_dir):
+    nls = sorted(glob.glob(os.path.join(run_dir, "final", "nl", "*.nl.v")))
+    if not nls:
+        return None, None
+    text = open(nls[0]).read()
+    insts, driver = {}, {}
+    for cell, name, body in re.findall(
+            r"(sky130_fd_sc_hd__\w+)\s+(\\?\S+)\s*\((.*?)\);", text, re.S):
+        pins = {p: n.strip() for p, n in re.findall(r"\.(\w+)\(([^()]*)\)", body)}
+        insts[name.lstrip("\\")] = (cell, pins)
+        for p, n in pins.items():
+            if p in OUT_PINS and n:
+                driver[n] = name.lstrip("\\")
+    return insts, driver
+
+
+def trace(run_dir):
+    """Name the RTL nets behind the slew/fanout violators at max_ss."""
+    insts, driver = _netlist(run_dir)
+    if insts is None:
+        print("::warning title=trace::no final netlist")
+        return
+    dirs = sorted(glob.glob(os.path.join(run_dir, "*-openroad-stapostpnr")))
+    chk = os.path.join(dirs[-1], "max_ss_100C_1v60", "checks.rpt")
+    section, slew, fan = None, [], []
+    for line in open(chk):
+        low = line.strip().lower()
+        for name in ("max slew", "max capacitance", "max fanout"):
+            if low.startswith(name):
+                section = name
+        if "VIOLATED" in line:
+            pin = line.split()[0]
+            (slew if section == "max slew" else fan if section == "max fanout" else []).append(pin)
+
+    def root(net, hops=0):
+        d = driver.get(net)
+        while d and hops < 20:
+            cell, pins = insts[d]
+            kind = cell.split("__")[1]
+            if not re.match(r"(buf|clkbuf|dlygate|dlymetal|clkdlybuf)", kind) or "A" not in pins:
+                return f"{net} <- {d} ({kind})"
+            net, d, hops = pins["A"], driver.get(pins["A"]), hops + 1
+        return f"{net} <- {'port' if not d else d}"
+
+    from collections import Counter
+    roots = Counter()
+    for pin in slew:
+        inst, p = pin.rsplit("/", 1)
+        if inst not in insts:
+            continue
+        cell, pins = insts[inst]
+        net = pins.get(p)
+        if net:
+            roots[root(net)] += 1
+    lines = [f"max_ss slew violator pins: {len(slew)}, grouped by root driver (through buffers):"]
+    lines += [f"{n:5d}  {r}" for r, n in roots.most_common(40)]
+    fan_cells = Counter(insts[p.rsplit('/', 1)[0]][0].split("__")[1]
+                        if p.rsplit('/', 1)[0] in insts else "?" for p in fan)
+    lines.append(f"max_ss fanout violators: {len(fan)} by cell: {dict(fan_cells)}")
+    nonclk = [p for p in fan if not p.startswith("clkbuf_")]
+    lines.append(f"non-clock fanout violators: {nonclk[:20]}")
+    for log in sorted(glob.glob(os.path.join(run_dir, "*repairdesign*", "*.log"))):
+        for line in open(log, errors="replace"):
+            if re.search(r"RSZ-00(34|35|36|37|38|39|40|41|43)|slew|fanout|cap", line) and "INFO" in line:
+                lines.append(os.path.basename(os.path.dirname(log)) + ": " + line.strip())
+    notice("violator trace", lines)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "tests":
@@ -138,3 +213,5 @@ if __name__ == "__main__":
         hashes(sys.argv[2:])
     elif mode == "sta":
         sta(sys.argv[2])
+    elif mode == "trace":
+        trace(sys.argv[2])
