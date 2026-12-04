@@ -6,6 +6,9 @@ run page (and its API) without downloading artifacts.
   ci_summary.py tests  <results.xml> <label>   cocotb/JUnit results
   ci_summary.py build  <run dir>                LibreLane final metrics
   ci_summary.py hashes <file> ...               SHA-256 of the given files
+  ci_summary.py sta    <run dir>                post-route STA: per-corner
+                                                slack and slew/cap/fanout
+                                                violators (checks.rpt)
 """
 import glob
 import hashlib
@@ -85,6 +88,46 @@ def hashes(files):
     notice("source hashes", [f"{hashlib.sha256(open(f, 'rb').read()).hexdigest()}  {f}" for f in files])
 
 
+def sta(run_dir):
+    """Per-corner post-route signoff summary from the stapostpnr step."""
+    dirs = sorted(glob.glob(os.path.join(run_dir, "*-openroad-stapostpnr")))
+    if not dirs:
+        print("::warning title=sta::no stapostpnr step found")
+        return
+    top = dirs[-1]
+    head = [f"source: {top}"]
+    for corner in sorted(os.listdir(top)):
+        chk = os.path.join(top, corner, "checks.rpt")
+        if not os.path.isfile(chk):
+            continue
+        text = open(chk).read()
+        # report_check_types -violators: sections headed "max slew",
+        # "max capacitance", "max fanout"; offending pins end in (VIOLATED)
+        section, viol = None, {}
+        for line in text.splitlines():
+            low = line.strip().lower()
+            for name in ("max slew", "max capacitance", "max fanout"):
+                if low.startswith(name):
+                    section = name
+            if "VIOLATED" in line and section:
+                viol.setdefault(section, []).append(" ".join(line.split()))
+        counts = ", ".join(f"{k}={len(v)}" for k, v in viol.items()) or "no slew/cap/fanout violators"
+        ws = {}
+        for kind in ("ws.max", "ws.min"):
+            f = os.path.join(top, corner, f"{kind}.rpt")
+            if os.path.isfile(f):
+                m = re.search(r"(-?\d+\.\d+)", open(f).read())
+                ws[kind] = m.group(1) if m else "?"
+        head.append(f"{corner}: setup_ws={ws.get('ws.max','?')} hold_ws={ws.get('ws.min','?')} {counts}")
+        lines = []
+        for k, v in viol.items():
+            lines.append(f"-- {k}: {len(v)}")
+            lines.extend(v[:40])
+        if lines:
+            notice(f"sta violators {corner}", lines)
+    notice("sta summary", head)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "tests":
@@ -93,3 +136,5 @@ if __name__ == "__main__":
         build(sys.argv[2])
     elif mode == "hashes":
         hashes(sys.argv[2:])
+    elif mode == "sta":
+        sta(sys.argv[2])

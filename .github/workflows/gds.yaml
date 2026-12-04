@@ -27,6 +27,26 @@ jobs:
           python3 scripts/ci_summary.py build runs/wokwi
           python3 scripts/ci_summary.py hashes $(git ls-files 'src/*.sv' 'src/**/*.sv' src/config.json info.yaml)
 
+      - name: Report post-route STA
+        if: always() && steps.build.outcome != 'skipped'
+        shell: bash
+        run: python3 scripts/ci_summary.py sta runs/wokwi
+
+      # Signoff evidence for this exact layout: per-corner timing and
+      # slew/cap/fanout reports, final metrics, resolved config, netlist.
+      - name: Keep STA reports
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sta-reports
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            runs/wokwi/*-openroad-stapostpnr/**
+            runs/wokwi/final/metrics.json
+            runs/wokwi/final/nl/*.nl.v
+            runs/wokwi/resolved.json
+
       - name: Report GDS failure
         if: always() && steps.build.outcome != 'success'
         shell: bash

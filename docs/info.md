@@ -70,6 +70,19 @@ STATUS bits: 0 busy, 1 done, 2 A_loaded, 3 B_loaded, 4 result_valid,
   being sent. Reading STATUS clears it.
 - A LOAD sent while busy has its data bytes consumed and discarded, so the
   stored operands stay intact and the byte stream stays in sync.
+- **A reply lasts until the host accepts its final byte** (`TX_VALID` low
+  again after the `TX_READY` pulse). A byte sent before then, at any point
+  including while the last byte waits on `uo[7:0]`, is discarded and sets
+  error. It never starts a run or a new reply, and the waiting byte stays on
+  `uo[7:0]`.
+- **READ_C and READ_C_ELEMENT are judged when the opcode arrives.** If a run
+  is in progress at that moment, error is set and the reply keeps its normal
+  length (32 or 2 bytes), but every byte is `0xFF`, so each element reads
+  `0xFFFF` (a BF16 NaN) and can never be taken for a result. This holds
+  even if the run finishes before the host has collected the reply, or
+  before the READ_C_ELEMENT index byte arrives. READ_C_ELEMENT always
+  consumes its index byte. Wait for `uio[5]` DONE or STATUS busy = 0 before
+  reading results.
 - **BUSY** (`uio[4]`) is high while a run is in progress.
 
 ## How to test
