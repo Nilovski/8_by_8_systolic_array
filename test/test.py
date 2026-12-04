@@ -31,7 +31,7 @@ async def reset(dut):
     _host_uio.clear()
     await ClockCycles(dut.clk, 5)
     dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 2)
+    await ClockCycles(dut.clk, 4)   # 2-flop reset synchroniser
 
 
 async def load(dut, opcode, values):

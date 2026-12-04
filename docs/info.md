@@ -70,6 +70,11 @@ STATUS bits: 0 busy, 1 done, 2 A_loaded, 3 B_loaded, 4 result_valid,
   being sent. Reading STATUS clears it.
 - A LOAD sent while busy has its data bytes consumed and discarded, so the
   stored operands stay intact and the byte stream stays in sync.
+- **Reset** clears every register in the design (decoder, interfaces,
+  status, lane buffers, PE operand and accumulator registers, MAC
+  datapath). `rst_n` passes through a 2-flop synchroniser, so hold it low
+  for at least 3 clock cycles and send the first command no earlier than
+  3 cycles after releasing it. While in reset all outputs are 0.
 - **A reply lasts until the host accepts its final byte** (`TX_VALID` low
   again after the `TX_READY` pulse). A byte sent before then, at any point
   including while the last byte waits on `uo[7:0]`, is discarded and sets
