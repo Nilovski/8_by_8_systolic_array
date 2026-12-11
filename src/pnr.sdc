@@ -48,7 +48,7 @@ puts "\[INFO] Setting input delay to: $input_delay_value"
 
 # Tighter than signoff so antenna diodes added after routing
 # cannot push a repaired net past the signoff fanout limit.
-set_max_fanout 5 [current_design]
+set_max_fanout 3 [current_design]
 if { [info exists ::env(MAX_TRANSITION_CONSTRAINT)] } {
     set_max_transition $::env(MAX_TRANSITION_CONSTRAINT) [current_design]
 }

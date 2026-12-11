@@ -27,6 +27,10 @@
   "PNR_SDC_FILE": "dir::pnr.sdc",
   "SIGNOFF_SDC_FILE": "dir::signoff.sdc",
 
+  "//": "Keep the clock tree clustering of the default build (size 8, 127 um)",
+  "CTS_SINK_CLUSTERING_SIZE": 8,
+  "CTS_SINK_CLUSTERING_MAX_DIAMETER": 127,
+
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
