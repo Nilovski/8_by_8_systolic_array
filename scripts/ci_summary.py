@@ -142,7 +142,7 @@ def _netlist(run_dir):
     text = open(nls[0]).read()
     insts, driver = {}, {}
     for cell, name, body in re.findall(
-            r"(sky130_fd_sc_hd__\w+)\s+(\\?\S+)\s*\((.*?)\);", text, re.S):
+            r"((?:sky130_fd_sc_hd__|sg13cmos5l_|sg13g2_|gf180mcu_fd_sc_\w+?__)\w+)\s+(\\?\S+)\s*\((.*?)\);", text, re.S):
         pins = {p: n.strip() for p, n in re.findall(r"\.(\w+)\(([^()]*)\)", body)}
         insts[name.lstrip("\\")] = (cell, pins)
         for p, n in pins.items():

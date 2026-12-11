@@ -6,19 +6,19 @@ on:
 
 jobs:
   gds:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Build GDS
         id: build
         timeout-minutes: 320
-        uses: TinyTapeout/tt-gds-action@ttgf26d
+        uses: TinyTapeout/tt-gds-action@ttihp27a
         with:
-          pdk: gf180mcuD
+          pdk: ihp-sg13cmos5l
 
       - name: Report build metrics
         if: always() && steps.build.outcome == 'success'
@@ -77,22 +77,22 @@ jobs:
 
   precheck:
     needs: gds
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@ttgf26d
+        uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
 
   gl_test:
     needs: gds
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: GL test
-        uses: TinyTapeout/tt-gds-action/gl_test@ttgf26d
+        uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
       - name: Report gate-level results
         if: always()
@@ -103,9 +103,9 @@ jobs:
     needs: gds
     # GitHub Pages only accepts deployments from the default branch
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       pages: write      # to deploy to Pages
       id-token: write   # to verify the deployment originates from an appropriate source
     steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@ttgf26d
+      - uses: TinyTapeout/tt-gds-action/viewer@ttihp27a

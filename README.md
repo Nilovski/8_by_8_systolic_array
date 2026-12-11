@@ -3,7 +3,7 @@
 # 4x4 BF16 output-stationary systolic array
 
 A 4x4 output-stationary **BF16** systolic matrix-multiply accelerator for
-Tiny Tapeout (sky130): `C = A x B` (CLEAR_GEMM) or `C += A x B` (GEMM), with
+Tiny Tapeout (IHP SG13CMOS5L, TTIHP27a): `C = A x B` (CLEAR_GEMM) or `C += A x B` (GEMM), with
 real BF16 multiplies and BF16 accumulation, driven over an 8-bit byte-serial
 host protocol. The host tiles matrix products of any size onto the array.
 
