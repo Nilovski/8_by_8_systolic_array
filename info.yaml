@@ -5,7 +5,7 @@ project:
   discord:      ""
   description:  "4x4 output-stationary BF16 systolic array: true BF16 multiply-accumulate per PE (multi-cycle MAC shared per row), C = A x B or C += A x B over an 8-bit byte protocol."
   language:     "SystemVerilog"
-  clock_hz:     10000000
+  clock_hz:     80000000
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
   # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
