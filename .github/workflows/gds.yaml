@@ -32,6 +32,7 @@ jobs:
         shell: bash
         run: |
           python3 scripts/ci_summary.py sta runs/wokwi
+          python3 scripts/ci_summary.py fanout runs/wokwi || true
 
       # Signoff evidence for this exact layout: per-corner timing and
       # slew/cap/fanout reports, final metrics, resolved config, netlist.

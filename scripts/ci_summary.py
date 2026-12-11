@@ -203,6 +203,45 @@ def trace(run_dir):
     notice("violator trace", lines)
 
 
+def fanout(run_dir):
+    """List each max-fanout violator with its cell, net and load cells (any PDK)."""
+    nls = sorted(glob.glob(os.path.join(run_dir, "final", "nl", "*.nl.v")))
+    dirs = sorted(glob.glob(os.path.join(run_dir, "*-openroad-stapostpnr")))
+    if not nls or not dirs:
+        print("::warning title=fanout::no netlist or STA reports")
+        return
+    text = open(nls[0]).read()
+    insts, loads = {}, {}
+    for cell, name, body in re.findall(
+            r"\b((?:sky130_fd_sc_hd__|sg13cmos5l_|sg13g2_|gf180mcu_fd_sc_\w+?__)\w+)\s+(\\?\S+)\s*\((.*?)\);",
+            text, re.S):
+        name = name.lstrip("\\")
+        pins = {p: n.strip() for p, n in re.findall(r"\.(\w+)\(([^()]*)\)", body)}
+        insts[name] = (cell, pins)
+        for p, n in pins.items():
+            if p not in OUT_PINS and n:
+                loads.setdefault(n, []).append(f"{name}:{cell.split('_', 1)[-1] if cell.startswith('sg13') else cell}.{p}")
+    chks = [c for c in glob.glob(os.path.join(dirs[-1], "*", "checks.rpt")) if "slow" in c or "ss" in c]
+    chks = chks or glob.glob(os.path.join(dirs[-1], "*", "checks.rpt"))
+    lines, section, seen = [f"checks: {chks[0]}"], None, set()
+    for line in open(chks[0]):
+        low = line.strip().lower()
+        for nm in ("max slew", "max capacitance", "max fanout"):
+            if low.startswith(nm):
+                section = nm
+        if section == "max fanout" and "VIOLATED" in line:
+            pin = line.split()[0]
+            inst, p = pin.rsplit("/", 1)
+            if inst in seen or inst not in insts:
+                continue
+            seen.add(inst)
+            cell, pins = insts[inst]
+            net = pins.get(p, "?")
+            ld = loads.get(net, [])
+            lines.append(f"{pin} {cell} net={net} loads={len(ld)}: " + " ".join(ld[:16]))
+    notice("fanout detail", lines)
+
+
 if __name__ == "__main__":
     mode = sys.argv[1]
     if mode == "tests":
@@ -215,3 +254,5 @@ if __name__ == "__main__":
         sta(sys.argv[2])
     elif mode == "trace":
         trace(sys.argv[2])
+    elif mode == "fanout":
+        fanout(sys.argv[2])
