@@ -30,6 +30,8 @@
     "substituting_steps": {"+OpenROAD.RepairAntennas": "OpenROAD.RepairDesignPostGRT"}
   },
   "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "GRT_ANTENNA_REPAIR_MARGIN": 40,
+  "DRT_ANTENNA_REPAIR_JUMPER_ONLY": true,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
