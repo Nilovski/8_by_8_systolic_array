@@ -8,7 +8,7 @@ real BF16 multiplies and BF16 accumulation, driven over an 8-bit byte-serial
 host protocol. The host tiles matrix products of any size onto the array.
 
 - Top module: `tt_um_apex_bf16_systolic`
-- Tiles: 6x2
+- Tiles: 4x4 (IHP), clock 66.7 MHz (15 ns)
 - Chip ID: `0xA8`
 - Protocol, pinout and test procedure: [docs/info.md](docs/info.md)
 - Every test case with its inputs, outputs and the calculation logic behind the expected values: [docs/TEST_REPORT.md](docs/TEST_REPORT.md)
@@ -32,7 +32,7 @@ host bytes <- tx_byte_interface <- command_decoder <- result_mux
 - Arithmetic is bit-exact with `test/bf16_model.py` (RNE, flush-to-zero,
   canonical NaN). `src/compute/bf16_multiplier.sv` and `bf16_adder.sv` are
   the original combinational reference units (not in the build).
-- An 8x8 BF16 array does not fit in the largest Tiny Tapeout size (8x2): the
+- An 8x8 BF16 array does not fit in the Tiny Tapeout tile budget: the
   operand buffers and 64 PEs alone exceed it, so the array is 4x4 and larger
   products are tiled by the host.
 

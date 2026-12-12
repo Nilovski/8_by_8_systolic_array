@@ -9,103 +9,80 @@ timing (SDF) simulation.
 
 ## Fixed hardware and build record
 
-The reference implementation for this document is repository commit
-[`4fde7273d2e640b1a9c47e6451c3d0960c266588`](https://github.com/Nilovski/tt_bf16_systolic/tree/4fde7273d2e640b1a9c47e6451c3d0960c266588).
-The commit that adds this document changes only documentation.
+The reference implementation for this document is branch `ttihp27a`,
+commit `f05f052`, built for the Tiny Tapeout IHP shuttle TTIHP27a
+(`ihp-sg13cmos5l`, 4x4 tiles). Later docs-only commits leave `src/`
+unchanged.
 
-Source hashes (SHA-256), as printed by the GDS run below:
+Source hashes (SHA-256) at that commit:
 
 ```text
-dd11a0ada2bd0664f8dd588818d4d0535c8f560f700568961f9811c67499d4ed  info.yaml
+ac8b446b45c51878edd356dd2815b493943d6ef502176d71f2f6e7e3c56f6fcb  info.yaml
+cec72f9efecdac5c2f15e4465d9eb82b3cc25fba9cded04b7b6555eac947b4a3  src/config.json
+93bd06b2487f6dce5332557e6d31f8c8278cd0208324660cb6a22b2847bbcf97  src/pnr.sdc
+bd080e472f9c1134a0f13bd3e770ee866242d564bef2e76a80be74d1afc07a4c  src/signoff.sdc
 4238ab84d75eaf3b0e7935a150dc11bc7dae552dc5a6d34fd3016dd8ecea53f7  src/compute/bf16_adder.sv   (reference only, not in the build)
-3909577c8201b6c37604f4144f982a388e6da65014d13b82cd1a5b9aae372ec1  src/compute/bf16_mac_seq.sv
+9134e9e15a0309a1796f57d234934edc77bb668bf773c2ecdaa14cfa0bf2dc21  src/compute/bf16_mac_seq.sv
 622860015de4682bf4235192d567b5cc874e52a75f62761c5afea4e7a0046172  src/compute/bf16_multiplier.sv   (reference only, not in the build)
 86f79c8e6712a47821cfbd553c6dd471786b629d2137b0db51e0d2be26f30c02  src/compute/pe_row_engine.sv
 2b4717201276e67704bb3b1e815dccab5a849bbe0e38d4cf0abab307bd195ce3  src/compute/systolic_array.sv
-2afcec48160530ac00735419ab2dfb4f2a46b1ca8a45d42512fa11d38658260f  src/compute/systolic_pe.sv
-8dfa9d29537da2a16c748f8264b2839d4af84250b7c043174041ef154bfda2cc  src/config.json
+e3a0a7199ed0bad31c38776d16e3fe4f9537c7a6b767fe97882dfc243330833f  src/compute/systolic_pe.sv
 addc508b627cf289afa0e02b142be847553f5c8a42e558e9ab6dc944b6348f0e  src/control/gemm_controller.sv
-a9b3d4d0aa4a8f3cc19c0f3d24a1a176f1b267cc4d7bfbc49d2ff88b0249ef92  src/interface/command_decoder.sv
+23bf9e2beb9021c97c0bcf49a4e5974834c12ed418d185cdd9454907964550ce  src/interface/command_decoder.sv
 06dff5e2be0d49046fd5e511f7b33996400b67cd9fa19267f9a67a97e3734213  src/interface/rx_byte_interface.sv
 32f23b71e07369b6e38e8a9bed2063cae24c398089af0a6f2943f09fa5876984  src/interface/status_register.sv
 9454de7ce174da598012a5c5041aafab5e1c5b53fa3e284be7e995eef9e95584  src/interface/tx_byte_interface.sv
 1818cbed3c8d7f1536672701a56bd4fea76ff6c4d6eae114799f4d2e267eac04  src/output/result_mux.sv
 3ed0747c58b6b91d2d12cc529da92ce918498935ff9274af041356dfcb82951a  src/prep/data_prep_unit.sv
-8f56dee0a98ce47c416b3463db836839530dbdf69a7f24df1e186ff8964801fb  src/tt_um_apex_bf16_systolic.sv
+9221b4288a028dece2d664e780c7472c5f438073b6f055bae5dfa83392ff8602  src/tt_um_apex_bf16_systolic.sv
 ```
 
 | Check | Recorded result | Evidence |
 | --- | --- | --- |
-| GDS implementation | Passed | [GDS run 40565085292](https://github.com/Nilovski/tt_bf16_systolic/actions/runs/40565085292) |
+| GDS implementation | Passed | [GDS run 48744351582](https://github.com/Nilovski/8_by_8_systolic_array/actions/runs/48744351582) |
 | Tiny Tapeout precheck (DRC and layout checks) | Passed | same run, `precheck` job |
-| Gate-level regression (14 full-chip tests on the routed netlist) | 14 of 14 passed | same run, `gl_test` job |
-| 3D viewer (GitHub Pages) | Passed | same run, `viewer` job |
-| RTL full-chip regression (14 tests) | 14 of 14 passed | [Test run 40565085312](https://github.com/Nilovski/tt_bf16_systolic/actions/runs/40565085312) |
-| BF16 MAC unit regression (2 tests, about 28,000 vectors) | 2 of 2 passed | same test run |
+| Gate-level regression (`test.py` + `test_protocol.py` on the routed netlist) | 28 of 28 passed | same run, `gl_test` job |
+| RTL full-chip regression (28 tests) and BF16 MAC unit regression | Passed | [Test run 48744351576](https://github.com/Nilovski/8_by_8_systolic_array/actions/runs/48744351576) |
 
-The RTL and gate-level jobs run the same pin-level cocotb suite
-(`test/test.py`). The gate-level job uses functional standard-cell models
-with unit delays; it checks the netlist's logic, not its timing. The
-CI test and build summaries above are printed as run notices by
-`scripts/ci_summary.py`.
+The RTL and gate-level jobs run the same pin-level cocotb suites. The
+gate-level job uses functional standard-cell models with unit delays; it
+checks the netlist's logic, not its timing. The CI summaries are printed
+as run notices by `scripts/ci_summary.py`.
 
-Tools: Icarus Verilog (Ubuntu 24.04 package), cocotb 2.1.0, pytest 8.4.2,
-Python 3.11 in CI; LibreLane through `TinyTapeout/tt-gds-action@ttsky26d`,
-PDK sky130A.
+Tools: Icarus Verilog, cocotb 2.1.0, pytest 8.4.2, Python 3.11 in CI;
+LibreLane 3.1.0rc1 through `TinyTapeout/tt-gds-action@ttihp27a`, PDK
+`ihp-sg13cmos5l`.
 
-### Implementation metrics and limits
+### Implementation metrics
 
-> **Superseded for timing and electrical signoff.** The numbers below are from
-> the 20 ns (50 MHz) build. The design is now constrained at the advertised
-> 10 MHz, and post-route STA, slew/cap/fanout per corner and the accepted
-> violations are recorded in [SIGNOFF.md](SIGNOFF.md).
-
-Values below are taken from the final `metrics.json` of that GDS run.
+Values are taken from the final metrics of the GDS run above. Per-corner
+timing and the fanout fix are in [SIGNOFF.md](SIGNOFF.md).
 
 | Metric | Recorded value |
 | --- | ---: |
-| Clock-period constraint | 20 ns (50 MHz target) |
-| Die (6x2 tiles) | 1030.40 x 225.76 um |
-| Standard-cell area (excluding fill) | 130,768 um^2 |
-| Placement utilization | 57.9 % |
-| Standard cells (excluding fill) | 14,307, of which 1,741 flip-flops, 2,946 timing-repair buffers (2,040 for hold) |
-| Worst setup slack, typical corner (`nom_tt_025C_1v80`) | +8.20 ns |
-| Worst setup slack, all nine corners | -0.695 ns at `max_ss_100C_1v60` (2 paths); -0.301 ns at `nom_ss_100C_1v60` (2 paths); all tt and ff corners positive |
-| Setup total negative slack | -1.27 ns |
-| Worst hold slack, all nine corners | +0.109 ns at `min_ff_n40C_1v95`; 0 hold violations at every corner |
-| Worst clock skew (setup / hold) | 0.324 ns / -0.408 ns |
-| Max slew violations | 3,633 at `max_ss_100C_1v60`; 157 to 308 at the tt corners; 39 to 83 at the ff corners |
-| Max capacitance violations | 13 at `max_ss_100C_1v60`, 9 at `nom_ss`, 4 at `min_ss`, 0 at tt and ff corners |
-| Max fanout violations | 146 at every corner |
-| Routing DRC errors | 0 after 8 detailed-routing iterations (257 at the first) |
-| Magic DRC, LVS, antenna, power-grid errors | 0 each |
-| Flow errors | 0 |
-| Routed wirelength | 381,128 um |
-| Reported total power estimate | 7.31 mW |
+| Clock-period constraint | 15 ns (66.7 MHz) |
+| Die (4x4 tiles) | 854.40 x 710.64 um |
+| Standard-cell area (excluding fill) | 272,483 um^2 |
+| Utilization | 45.7 % |
+| Standard cells (excluding fill) | 19,885, of which 1,744 flip-flops, 4,484 timing-repair buffers (2,335 for hold) |
+| Worst setup slack | +4.874 ns at `nom_slow_1p08V_125C`; +8.526 ns typical; +10.078 ns fast |
+| Worst hold slack | +0.103 ns at `nom_fast_1p32V_m40C`; 0 hold violations at every corner |
+| Worst clock skew (setup / hold) | 0.397 ns / -0.500 ns |
+| Max slew, cap, fanout violations | 0 at every corner |
+| Routing DRC errors | 0 at the end (544 at the first iteration) |
+| Magic DRC, LVS, antenna errors | 0 each |
+| Routed wirelength | 801,384 um |
+| Reported total power estimate | 10.4 mW |
 
-The setup violations are confined to the slow-slow 100 C, 1.60 V corners:
-at the worst of them the design would need about 20.7 ns (48 MHz) instead of
-20 ns. At the typical corner the slack of 8.20 ns implies about 11.8 ns
-(85 MHz) of internal logic delay, well above what the pads allow. The
-build passed with them, so the flow's timing acceptance does not cover the
-slow corners; they are listed so that the build is not mistaken for
-all-corner closure.
-
-The area synthesised before place and route (about 83,000 um^2, area-only
-mapping) grows to 130,768 um^2 after placement, mostly through timing-repair
-and hold buffers (29,023 um^2) and the clock tree (3,533 um^2).
-
-Standard-cell area is not the allocated tile area (6x2 tiles). A
-successful workflow means the Tiny Tapeout acceptance checks passed; it
-does not mean zero violations at every reported corner, so the per-corner
-counts are listed rather than summarised as "clean".
-
-The design is constrained at a 20 ns clock period (50 MHz). The
+The slow-corner slack implies about 10.1 ns of internal logic delay. The
+clock is held at 15 ns because the
 [Tiny Tapeout GPIO specification](https://tinytapeout.com/specs/gpio/)
-rates the pads at 66 MHz input and 33 MHz output, and notes that a
-project's own f_max comes from its static timing analysis, not the pads.
-The protocol is fully handshaked, so the host may run the chip at any
-clock up to those limits; the demo-board runner uses 10 MHz or less.
+rates the pads at 66 MHz input and 33 MHz output. The protocol is fully
+handshaked, so the host may run the chip at any clock up to 66.7 MHz.
+
+Earlier builds of the same RTL targeted SKY130 (`ttsky26d`, 6x2 tiles, 10
+to 50 MHz) and GF180; their records are in the git history of this file and
+of `SIGNOFF.md`.
 
 ## Functional verification
 
@@ -167,7 +144,7 @@ row's MAC visits its 4 PEs: at most 4 x (27 + 2) + 1 = 117 cycles, so the
 beat leaves 11 cycles of margin. `gemm_controller` contains a
 simulation-only assertion that fails if any row engine is still busy when
 the next beat (or the end of the run) arrives. It did not fire in any
-RTL run. A 4x4 run is 10 beats, about 1,283 cycles (128 us at 10 MHz).
+RTL run. A 4x4 run is 10 beats, about 1,283 cycles (about 19 us at 66.7 MHz).
 
 ## Design history
 
@@ -180,9 +157,9 @@ tests but did not complete implementation:
 | --- | --- | --- |
 | Combinational BF16 PEs | 6x2 | Placement utilization 95 %, did not fit |
 | Combinational BF16 PEs, density 70, 50 ns clock | 8x2 | Detailed routing ended at 110,281 violations after about 5 h ([run 40406305890](https://github.com/Nilovski/4x4_test/actions/runs/40406305890)) |
-| Shared multi-cycle MAC per row (this design) | 6x2 | Passed GDS, precheck and gate-level tests |
+| Shared multi-cycle MAC per row (this design) | 6x2 | Passed GDS, precheck and gate-level tests (SKY130); now 4x4 tiles on IHP |
 
-Synthesised with the same SKY130 HD cells (area-only mapping, typical
+These attempts were on SKY130. Synthesised with the same SKY130 HD cells (area-only mapping, typical
 corner), the combinational version is about 140,000 um^2 and this design
 about 83,000 um^2. A multi-cycle MAC in every PE would save little,
 because its registers and steering logic cost about as much as the
@@ -195,7 +172,7 @@ combinational datapath; sharing one MAC per row is what reduced the area.
   host (`gemm_protocol.matmul`), and the tiled result is still bit-exact
   with the model because the K-blocks accumulate on chip.
 - No subnormal support (flush to zero), one NaN encoding, no exception flags.
-- About 128 us per 4x4 product at 10 MHz.
+- About 19 us per 4x4 product at 66.7 MHz.
 - No silicon measurement, no SDF-annotated timing simulation, no formal
   proof.
 

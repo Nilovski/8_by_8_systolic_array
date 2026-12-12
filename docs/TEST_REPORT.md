@@ -13,9 +13,9 @@ Commit `99ee9db` (2026-11-26). Reproduce with `test/report/run_report.sh`. Icaru
 
 Every pass above compares the chip with `test/bf16_model.py`. The cross-check tests that model on its own, against an independent float64 reference that shares none of its code (see [Calculation logic](#calculation-logic)).
 
-Gate-level and implementation results are not produced by this script; they come from the `gds` workflow. On this repo, run [40543011479](https://github.com/hunlu-apex/8_by_8_systolic_array/actions/runs/40543011479) (commit `2b230e5`, same RTL as this report) passed `gds`, `gl_test` and `precheck`; only the Pages `viewer` job failed, which does not affect the chip. The implementation numbers are from run [40569980439](https://github.com/Nilovski/tt_bf16_systolic/actions/runs/40569980439) on the mirror repo `Nilovski/tt_bf16_systolic`, whose `src/`, `info.yaml` and `config.json` are byte-identical: gate-level 14/14 pass, 0 DRC/LVS/antenna errors, setup slack −0.695 ns at `max_ss_100C_1v60` and −0.301 ns at `nom_ss_100C_1v60`, positive at every tt and ff corner.
+Gate-level and implementation results are not produced by this script; they come from the `gds` workflow. For the current IHP layout, `gds` run [48744351582](https://github.com/Nilovski/8_by_8_systolic_array/actions/runs/48744351582) (branch `ttihp27a`, commit `f05f052`) passed `gds`, `precheck` and `gl_test` (28/28) at 15 ns with zero timing, slew, cap, fanout, DRC, LVS and antenna violations; see [SIGNOFF.md](SIGNOFF.md).
 
-Timing is closed against `CLOCK_PERIOD` = 20 ns (50 MHz) in `src/config.json`. The design runs at 10 MHz (`clock_hz` in `info.yaml`). The worst slow-corner path is 20.695 ns, an Fmax of about 48 MHz, so the negative slack leaves about 4.8× margin at the operating clock.
+Timing is closed against `CLOCK_PERIOD` = 15 ns (66.7 MHz) in `src/config.json`, matching `clock_hz` in `info.yaml`. The worst slow-corner setup slack is +4.874 ns, so the internal logic delay is about 10.1 ns; the clock is limited by the Tiny Tapeout pads, not the logic.
 
 Matrices are row-major. Values are BF16, shown as short decimals and as the exact 16-bit hex pattern the chip returned.
 

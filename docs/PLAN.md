@@ -1,5 +1,7 @@
 # 8×8 BF16 Output-Stationary Systolic Array
 
+> **Historical plan.** This is the original SKY130 bring-up plan (10 MHz, 8x8 target). The shipped design is a 4x4 array on the IHP TTIHP27a shuttle at 66.7 MHz; see [VALIDATION.md](VALIDATION.md) and [SIGNOFF.md](SIGNOFF.md) for the current state.
+
 Tiny Tapeout / SKY130 implementation project for an **8×8 output-stationary BF16 systolic array**.
 
 ## Project objective
